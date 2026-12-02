@@ -12,7 +12,7 @@ import { StatusPill, Tone } from '@/components/admin/StatusPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  adminSupportApi, SupportMessage, SupportTicket, TicketStatus,
+  adminSupportApi, type ApiError, SupportMessage, SupportTicket, TicketStatus,
 } from '@/services/api';
 import { qk } from '@/lib/queryKeys';
 import { clockTime, initials, nowNaive, relativeTime, titleCase } from '@/lib/format';
@@ -173,15 +173,30 @@ export default function Helpdesk() {
       return { previous, pendingId, key };
     },
 
-    onSuccess: (saved, _data, ctx) => {
+    onSuccess: (saved, data, ctx) => {
       // Swap the placeholder for the stored row — same id, timestamps and
       // sender the rest of the platform will see.
       qc.setQueryData<SupportMessage[]>(ctx!.key, (curr = []) =>
         curr.map((m) => (m.id === ctx!.pendingId ? saved : m)),
       );
+      // A public reply moves the ticket to "waiting for client" and assigns it
+      // to whoever replied (app/routers/admin.py). Mirror that in the queue now
+      // rather than showing the old status until the next refetch. Internal
+      // notes change nothing on the ticket.
+      if (!data.is_internal) {
+        qc.setQueryData<SupportTicket[]>(qk.tickets, (curr) =>
+          curr?.map((t) =>
+            t.id === saved.ticket_id
+              ? { ...t, status: 'waiting_for_client', assigned_to: user?.id ?? t.assigned_to }
+              : t,
+          ),
+        );
+        // The sidebar's open-ticket badge counts from the dashboard cache.
+        qc.invalidateQueries({ queryKey: qk.dashboard });
+      }
     },
 
-    onError: (err: any, data, ctx) => {
+    onError: (err: ApiError, data, ctx) => {
       if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
       setReplyText(data.content); // give the text back rather than losing it
       toast.error(err?.detail || 'Reply failed to send');
@@ -207,7 +222,7 @@ export default function Helpdesk() {
       qc.invalidateQueries({ queryKey: qk.dashboard });
     },
 
-    onError: (err: any, _status, ctx) => {
+    onError: (err: ApiError, _status, ctx) => {
       if (ctx?.previous) qc.setQueryData(qk.tickets, ctx.previous);
       toast.error(err?.detail || 'Could not update status');
     },
@@ -422,6 +437,7 @@ export default function Helpdesk() {
                         <SelectItem value="open">Open</SelectItem>
                         <SelectItem value="in_progress">In progress</SelectItem>
                         <SelectItem value="waiting_for_client">Waiting for client</SelectItem>
+                        <SelectItem value="reopened">Reopened</SelectItem>
                         <SelectItem value="resolved">Mark resolved</SelectItem>
                         <SelectItem value="closed">Close ticket</SelectItem>
                       </SelectContent>

@@ -505,3 +505,192 @@ export const couponsApi = {
   /** The plans a coupon can be limited to. */
   plans: () => apiClient.get<BillingPlanOption[]>('/api/billing/plans'),
 };
+
+// ─── Usage & Costs ─────────────────────────────────────────────────────────
+// Mirrors app/routers/admin_usage.py. Money is in rupees; usage is in credits.
+// "Charged" is the rupee value of the credits a client used; "provider cost" is
+// what ArthaX paid the AI and speech providers (kept 90 days); "revenue" is
+// what clients paid ArthaX, before GST.
+
+export type UsageCategory = 'ai' | 'transcription' | 'storage';
+export type UsageDays = 7 | 30 | 90;
+
+export interface UsageFeatureRow {
+  feature: string;
+  category: UsageCategory | 'other';
+  credits: number;
+  charged_inr: number;
+  actions: number;
+}
+
+export interface UsageOverview {
+  period_days: number;
+  start: string;
+  end: string;
+  totals: {
+    revenue_inr: number;
+    gst_collected_inr: number;
+    payments: number;
+    simulated_revenue_inr: number;
+    provider_cost_inr: number;
+    unbilled_cost_inr: number;
+    provider_requests: number;
+    failed_requests: number;
+    net_inr: number;
+    credits_used: number;
+    charged_inr: number;
+    actions: number;
+    organizations: number;
+  };
+  daily: { date: string; revenue_inr: number; provider_cost_inr: number; charged_inr: number; credits: number }[];
+  by_category: { category: UsageCategory | 'other'; credits: number; charged_inr: number; actions: number }[];
+  by_feature: UsageFeatureRow[];
+  plan_mix: { state: string; count: number }[];
+  top_clients: { org_id: string; name: string; credits: number; charged_inr: number; actions: number }[];
+}
+
+export interface UsageClientRow {
+  org_id: string;
+  name: string;
+  org_status: string;
+  plan_state: string;
+  plan_name: string | null;
+  plan_code: string | null;
+  expires_at: string | null;
+  seats: number | null;
+  users_active: number;
+  users_total: number;
+  last_active_at: string | null;
+  credit_balance: number;
+  credits_used: number;
+  charged_inr: number;
+  actions: number;
+  by_category: Record<UsageCategory, number>;
+  provider_cost_inr: number;
+  revenue_inr: number;
+  lifetime_revenue_inr: number;
+}
+
+export interface UsagePlan {
+  state: string;
+  plan_code: string | null;
+  plan_name: string | null;
+  price_inr: number | null;
+  duration_days: number | null;
+  seats: number | null;
+  started_at: string | null;
+  expires_at: string | null;
+  grace_ends_at: string | null;
+  read_only_ends_at: string | null;
+  auto_renew: boolean;
+  next_plan_name: string | null;
+  next_plan_starts_at: string | null;
+  next_plan_seats: number | null;
+  on_trial: boolean;
+  trial_days: number | null;
+  trial_credits: number | null;
+  agreement_reference: string | null;
+}
+
+export interface UsagePerson {
+  user_id: string | null;
+  name: string;
+  email: string | null;
+  role: string | null;
+  is_active: boolean;
+  team: string | null;
+  last_active_at: string | null;
+  credits: number;
+  charged_inr: number;
+  actions: number;
+  /** Things this person ran themselves. */
+  direct_credits: number;
+  /** Work done for them in the background: their calls' transcription and analysis, their coaching. */
+  automatic_credits: number;
+  first_used_at: string | null;
+  last_used_at: string | null;
+  features: { feature: string; credits: number; actions: number }[];
+}
+
+export interface UsagePurchase {
+  id: string;
+  at: string | null;
+  type: string;
+  description: string | null;
+  plan_name: string | null;
+  seats: number | null;
+  credits_granted: number | null;
+  list_amount_inr: number | null;
+  discount_inr: number;
+  coupon_code: string | null;
+  amount_inr: number;
+  gst_inr: number;
+  total_inr: number;
+  status: string;
+  gateway: string | null;
+  invoice_number: string | null;
+}
+
+export interface UsageClientDetail {
+  period_days: number;
+  start: string;
+  end: string;
+  org: { id: string; name: string; status: string; industry: string | null; admin_email: string };
+  plan: UsagePlan;
+  wallet: {
+    balance: number;
+    low_balance_threshold: number;
+    lifetime_granted: number;
+    lifetime_burned: number;
+    last_topup_at: string | null;
+  };
+  users_active: number;
+  users_total: number;
+  totals: {
+    credits_used: number;
+    charged_inr: number;
+    actions: number;
+    provider_cost_inr: number;
+    unbilled_cost_inr: number;
+    provider_requests: number;
+    failed_requests: number;
+    revenue_inr: number;
+    lifetime_revenue_inr: number;
+  };
+  daily: {
+    date: string;
+    ai: number;
+    transcription: number;
+    storage: number;
+    credits: number;
+    charged_inr: number;
+    provider_cost_inr: number;
+  }[];
+  by_feature: UsageFeatureRow[];
+  users: UsagePerson[];
+  purchases: UsagePurchase[];
+}
+
+export interface UsageUserDetail {
+  period_days: number;
+  user: { id: string; name: string; email: string; role: string; is_active: boolean };
+  daily: {
+    date: string;
+    credits: number;
+    charged_inr: number;
+    actions: number;
+    direct_credits: number;
+    automatic_credits: number;
+  }[];
+  by_feature: (UsageFeatureRow & { first_at: string | null; last_at: string | null })[];
+}
+
+export const usageApi = {
+  overview: (days: UsageDays) => apiClient.get<UsageOverview>(`/api/admin/usage/overview?days=${days}`),
+  clients: (days: UsageDays) =>
+    apiClient.get<{ period_days: number; items: UsageClientRow[] }>(`/api/admin/usage/clients?days=${days}`),
+  client: (orgId: string, days: UsageDays) =>
+    apiClient.get<UsageClientDetail>(`/api/admin/usage/clients/${orgId}?days=${days}`),
+  user: (orgId: string, userId: string, days: UsageDays) =>
+    apiClient.get<UsageUserDetail>(`/api/admin/usage/clients/${orgId}/users/${userId}?days=${days}`),
+};

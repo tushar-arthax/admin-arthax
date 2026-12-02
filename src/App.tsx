@@ -16,6 +16,8 @@ import AdminNotifications from "./pages/AdminNotifications.tsx";
 import SupportAccess from "./pages/SupportAccess.tsx";
 import IvrCalling from "./pages/IvrCalling.tsx";
 import Coupons from "./pages/Coupons.tsx";
+import Usage from "./pages/Usage.tsx";
+import UsageClient from "./pages/UsageClient.tsx";
 
 // Route Protection logic
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -35,6 +37,8 @@ const AppRoutes = () => {
       <Route path="/support-access" element={<ProtectedRoute><SupportAccess /></ProtectedRoute>} />
       <Route path="/ivr" element={<ProtectedRoute><IvrCalling /></ProtectedRoute>} />
       <Route path="/coupons" element={<ProtectedRoute><Coupons /></ProtectedRoute>} />
+      <Route path="/usage" element={<ProtectedRoute><Usage /></ProtectedRoute>} />
+      <Route path="/usage/:orgId" element={<ProtectedRoute><UsageClient /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

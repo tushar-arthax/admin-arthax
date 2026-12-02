@@ -29,4 +29,10 @@ export const qk = {
   coupons: ['coupons'] as const,
   couponRedemptions: (id: string | undefined) => ['coupons', 'redemptions', id] as const,
   billingPlans: ['billingPlans'] as const,
+
+  usageOverview: (days: number) => ['usage', 'overview', days] as const,
+  usageClients: (days: number) => ['usage', 'clients', days] as const,
+  usageClient: (orgId: string | undefined, days: number) => ['usage', 'client', orgId, days] as const,
+  usageUser: (orgId: string | undefined, userId: string | null, days: number) =>
+    ['usage', 'user', orgId, userId, days] as const,
 } as const;

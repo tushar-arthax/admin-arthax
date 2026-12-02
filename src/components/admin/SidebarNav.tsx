@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Bell, Building2, KeyRound, LayoutDashboard, LifeBuoy, LucideIcon, PhoneCall, Ticket,
+  Bell, Building2, KeyRound, LayoutDashboard, LifeBuoy, LucideIcon, PhoneCall, Ticket, Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -20,6 +20,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'Overview',
     items: [
       { name: 'Dashboard', short: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { name: 'Usage & Costs', short: 'Usage', path: '/usage', icon: Wallet },
     ],
   },
   {
@@ -42,6 +43,10 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
+export function isNavActive(pathname: string, path: string): boolean {
+  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
+}
+
 interface SidebarNavProps {
   collapsed: boolean;
   badges: Partial<Record<'openTickets' | 'activeSessions', number>>;
@@ -62,7 +67,8 @@ export function SidebarNav({ collapsed, badges, onNavigate }: SidebarNavProps) {
           )}
           <div className="space-y-1">
             {group.items.map((item) => {
-              const active = location.pathname === item.path;
+              // Sub-pages (e.g. /usage/<org>) keep their section highlighted.
+              const active = isNavActive(location.pathname, item.path);
               const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
 
               const link = (

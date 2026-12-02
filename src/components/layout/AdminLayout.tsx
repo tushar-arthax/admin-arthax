@@ -12,7 +12,7 @@ import { qk } from '@/lib/queryKeys';
 import { initials } from '@/lib/format';
 import { isLiveGrant } from '@/lib/grants';
 import { cn } from '@/lib/utils';
-import { ALL_NAV_ITEMS, SidebarNav } from '@/components/admin/SidebarNav';
+import { ALL_NAV_ITEMS, SidebarNav, isNavActive } from '@/components/admin/SidebarNav';
 import { SyncIndicator } from '@/components/admin/SyncIndicator';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import {
@@ -65,7 +65,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     return { openTickets, activeSessions };
   }, [dashboard, sessions]);
 
-  const current = ALL_NAV_ITEMS.find((i) => i.path === location.pathname);
+  const current = ALL_NAV_ITEMS.find((i) => isNavActive(location.pathname, i.path));
 
   const handleLogout = async () => {
     try {
